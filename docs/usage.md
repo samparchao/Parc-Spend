@@ -11,7 +11,10 @@ Parc Spend is a Windows workspace for tracking personal net worth, with an optio
 
 ### Import and export spreadsheet history
 
-Export your workbook’s balance table as a comma-separated CSV and choose **Net worth → Import CSV**. Use one month per column and one balance per row.
+Choose **Net worth → Import spreadsheet** to open an Excel .xlsx workbook directly. Each balance table starts with an **Asset** heading followed by month columns. Multiple tables and worksheets are combined chronologically. Identical overlapping months are included once. Conflicting duplicates require correction before import. Trailing columns after the last month with all balance rows filled are skipped, including prefilled future savings values. Totals and monthly percentage changes are excluded from balance entries. Formulas use their saved Excel results, so recalculate and save the workbook before importing. Saved Excel totals are checked against the imported balances. A mismatch requires correction before import. The confirmation shows the date range and number of existing months being replaced.
+
+
+Export your workbook’s balance table as a comma-separated CSV and choose **Net worth → Import spreadsheet**. Use one month per column and one balance per row.
 
 ```csv
 Asset,Mar 2025,Apr 2025
@@ -74,3 +77,21 @@ To build the installer, install Inno Setup 6.6 or newer and run:
 The script builds a fresh release payload and produces `artifacts\installer\ParcSpend-Setup.exe`. Pass `-CompilerPath` if ISCC is in a custom location.
 
 C# source files follow the repository’s `.editorconfig`, including file headers and XML documentation for public APIs. The build treats missing or inconsistent public API XML documentation as an error.
+
+## Trading 212
+
+Create a read-only API key with account-data permission from the Trading 212 Stocks & Shares ISA account. Under **Settings → Trading 212 → Connect Trading 212**, select the existing balance to update and enter its API key and secret. Select the ISA entry you want to refresh. Other investment balances can be maintained manually. The overview groups investment balances into **Investments** while retaining the separate entries in Net worth.
+
+**Refresh balance** reads the account summary's total value in GBP and updates that entry once. Cash inside the ISA is already part of that total. An unsuccessful refresh retains the previous amount and update time. **Use Trading 212 demo account** selects the paper account endpoint. The connection checks the account identity on later refreshes.
+
+Credentials use Windows DPAPI and are excluded from workspace backups and installer payloads. Reconnect after restoring a backup on a different profile. Disconnect removes the credentials and leaves the last balance for manual updates. Monthly snapshots continue to be saved through monthly review.
+
+API reference: https://docs.trading212.com/api/accounts/getaccountsummary.md
+
+## Compare dates and check the app version
+
+Hold the left mouse button on a point in the net worth graph and drag to another month. The selected range shows both balances, the signed pound change and the percentage change from your starting balance. The selection stays visible after releasing the mouse. Drag in either direction. Choose **Clear** or press **Escape** to remove it. Keyboard users can focus the graph and use **Shift + arrow keys**, **Shift + Home** or **Shift + End**.
+
+Percentage change uses the absolute starting balance as its denominator, including when that balance is negative. A zero starting balance shows a percentage-unavailable message. Changing the range or accessible-savings view clears the selection.
+
+**Settings → About Parc Spend** shows the installed version, build revision, creator and project link. The bottom of the navigation sidebar shows Monzo and Trading 212 separately, including a distinct Trading 212 demo status.

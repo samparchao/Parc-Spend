@@ -45,6 +45,7 @@ public sealed partial class MainWindow
 
     private void UpdateChartRange(bool animate)
     {
+        ClearChartComparison();
         int months = ChartRangeMonths();
         IReadOnlyList<MonthlySnapshot> history = DisplayedMonthlyHistory();
         _chartHistory = months > 0 && history.Count > 0
@@ -192,6 +193,9 @@ public sealed partial class MainWindow
         canvas.Children.Add(_chartGuide);
         canvas.Children.Add(_chartMarker);
         canvas.Children.Add(_chartTooltip);
+        _comparisonOverlay = new Canvas { IsHitTestVisible = false };
+        canvas.Children.Insert(0, _comparisonOverlay);
+        UpdateChartComparison();
         if (_chartKeyboardIndex is int selected)
         {
             ShowChartPoint(selected);
@@ -243,14 +247,12 @@ public sealed partial class MainWindow
             return;
         }
 
-        double x = e.GetCurrentPoint(NetWorthChartCanvas).Position.X;
-        int index = 0;
-        for (int i = 1; i < _chartPoints.Count; i++)
+        int index = NearestChartPoint(e.GetCurrentPoint(NetWorthChartCanvas).Position.X);
+        if (_comparisonPointer == e.Pointer.PointerId)
         {
-            if (Math.Abs(x - _chartPoints[i].X) < Math.Abs(x - _chartPoints[index].X))
-            {
-                index = i;
-            }
+            _comparisonEnd = index;
+            UpdateChartComparison();
+            e.Handled = true;
         }
 
         ShowChartPoint(index);
@@ -258,7 +260,9 @@ public sealed partial class MainWindow
 
     private void NetWorthChartFocus_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (TryNavigateChart(e.Key))
+        bool shift = (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift)
+            & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+        if (CompareChartKey(e.Key, shift) || TryNavigateChart(e.Key))
         {
             e.Handled = true;
         }
@@ -317,6 +321,10 @@ public sealed partial class MainWindow
 
     private void NetWorthChartCanvas_PointerExited(object sender, PointerRoutedEventArgs e)
     {
+        if (_comparisonPointer is not null)
+        {
+            return;
+        }
         if (_chartKeyboardIndex is int index)
         {
             ShowChartPoint(index);
@@ -353,7 +361,9 @@ public sealed partial class MainWindow
         {
             (Label: "Monzo cash", IsDebt: false, Entries: balances.Where(balance => balance.IsMonzo && !balance.IsDebt && balance.Kind != "Pot")),
             (Label: "Monzo Pots", IsDebt: false, Entries: balances.Where(balance => balance.Kind == "Pot" && !balance.IsDebt)),
-            (Label: "Other assets", IsDebt: false, Entries: balances.Where(balance => !balance.IsMonzo && !balance.IsDebt && balance.Kind != "Pot")),
+            (Label: "Investments", IsDebt: false, Entries: balances.Where(IsInvestmentBalance)),
+            (Label: "Other assets", IsDebt: false, Entries: balances.Where(balance => !balance.IsMonzo && !balance.IsDebt
+                && balance.Kind != "Pot" && !IsInvestmentBalance(balance))),
             (Label: "Debts", IsDebt: true, Entries: balances.Where(balance => balance.IsDebt)),
         };
 
@@ -366,6 +376,12 @@ public sealed partial class MainWindow
             CompositionRows.Children.Add(BalanceBreakdownRow(group.Label, group.Amount, group.IsDebt, scale));
         }
     }
+
+    private static bool IsInvestmentBalance(MonthlyBalance balance) =>
+        !balance.IsDebt && !balance.IsMonzo
+        && (balance.Kind == "Investment" || balance.Kind == "Other"
+            && (balance.Name.Contains("investment", StringComparison.OrdinalIgnoreCase)
+                || balance.Name.EndsWith("ISA", StringComparison.OrdinalIgnoreCase)));
 
     private static Border BalanceBreakdownRow(string label, decimal amount, bool isDebt, decimal scale)
     {

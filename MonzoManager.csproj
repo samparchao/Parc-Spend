@@ -2,7 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <Product>Parc Spend</Product>
-    <Version>1.1.0</Version>
+    <Version>1.1.5</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**</DefaultItemExcludes>
     <AssemblyTitle>Parc Spend</AssemblyTitle>
     <Description>Parc Spend tracks personal net worth, spending, and cash flow.</Description>
     <ApplicationIcon>Assets\Parc.ico</ApplicationIcon>
@@ -23,6 +24,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Remove="docs\**" />
     <Content Include="Assets\Parc.png;Assets\Parc.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -55,6 +55,12 @@ public sealed partial class MainWindow : Window
         this.InitializeComponent();
 
         this.Title = "Parc Spend";
+        Version? version = typeof(MainWindow).Assembly.GetName().Version;
+        string build = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(
+            typeof(MainWindow).Assembly)?.InformationalVersion ?? "";
+        string revision = build.Contains('+') ? build[(build.IndexOf('+') + 1)..] : "";
+        AboutVersionText.Text = $"Version {version?.ToString(3) ?? "Unknown"}"
+            + (revision.Length >= 7 ? $" · Build {revision[..7]}" : "") + " · Windows x64";
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Parc.ico"));
         this.ExtendsContentIntoTitleBar = true;
         this.SetTitleBar(TitleBarDragRegion);
@@ -118,6 +124,7 @@ public sealed partial class MainWindow : Window
         await LoadManualFinanceAsync();
         await LoadMonthlyHistoryAsync();
         await LoadLedgerAsync();
+        await ShowTrading212ConnectionAsync();
 
         if (await _authService.EnsureValidTokenAsync().ConfigureAwait(true))
         {

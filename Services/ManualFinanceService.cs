@@ -45,6 +45,11 @@ public sealed class ManualFinanceEntry
     public string Kind { get; set; } = "Other";
 
     /// <summary>
+    /// Gets or sets the account or Pot identifier that supplies the live balance.
+    /// </summary>
+    public string? LinkedAccountId { get; set; }
+
+    /// <summary>
     /// Gets or sets the share of the balance included in personal net worth.
     /// </summary>
     public decimal OwnershipPercent { get; set; } = 100;
@@ -166,6 +171,26 @@ public sealed class ManualFinanceService : IManualFinanceService
         try
         {
             await SaveInternalAsync(entries, CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            _fileLock.Release();
+        }
+    }
+
+    internal async Task UpdateEntryAsync(string id, Func<ManualFinanceEntry, ManualFinanceEntry> update)
+    {
+        await _fileLock.WaitAsync();
+        try
+        {
+            var entries = (await LoadInternalAsync(CancellationToken.None)).ToList();
+            int index = entries.FindIndex(entry => entry.Id == id);
+            if (index < 0)
+            {
+                throw new InvalidDataException("The linked balance was removed. Reconnect Trading 212 to an existing balance.");
+            }
+            entries[index] = update(entries[index]);
+            await SaveInternalAsync(entries, CancellationToken.None);
         }
         finally
         {

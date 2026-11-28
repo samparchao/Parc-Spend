@@ -79,10 +79,18 @@
             </ListView>
             <StackPanel Grid.Row="2" Margin="16,16,16,24" Spacing="6">
                 <Rectangle Height="1" Fill="#343838" Margin="0,0,0,12" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="7" /><ColumnDefinition /></Grid.ColumnDefinitions>
                     <Ellipse x:Name="ConnectionDot" Width="7" Height="7" Fill="#899490" />
-                    <TextBlock x:Name="ConnectionLabel" Foreground="{StaticResource Muted}" FontSize="12" Text="Manual tracking" />
-                </StackPanel>
+                    <TextBlock x:Name="ConnectionLabel" Grid.Column="1" Foreground="{StaticResource Muted}" FontSize="12"
+                        Text="Monzo not connected" TextWrapping="Wrap" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="7" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <Ellipse x:Name="Trading212ConnectionDot" Width="7" Height="7" Fill="#899490" />
+                    <TextBlock x:Name="Trading212ConnectionLabel" Grid.Column="1" Foreground="{StaticResource Muted}" FontSize="12"
+                        Text="Trading 212 not connected" TextWrapping="Wrap" />
+                </Grid>
             </StackPanel>
         </Grid>
 
@@ -139,10 +147,13 @@
                                             VerticalContentAlignment="Stretch" Background="Transparent" UseSystemFocusVisuals="True"
                                             KeyDown="NetWorthChartFocus_KeyDown" LostFocus="NetWorthChartFocus_LostFocus"
                                             AutomationProperties.Name="Monthly balance chart"
-                                            AutomationProperties.HelpText="Use the left and right arrow keys to explore monthly balances.">
+                                            AutomationProperties.HelpText="Drag between months to compare. Use arrow keys to explore, Shift with arrow keys to compare, and Escape to clear.">
                                             <Canvas x:Name="NetWorthChartCanvas" Background="Transparent" SizeChanged="NetWorthChartCanvas_SizeChanged"
-                                                PointerMoved="NetWorthChartCanvas_PointerMoved" PointerPressed="NetWorthChartCanvas_PointerMoved"
-                                                PointerExited="NetWorthChartCanvas_PointerExited" />
+                                                PointerMoved="NetWorthChartCanvas_PointerMoved" PointerPressed="NetWorthChartCanvas_PointerPressed"
+                                                PointerReleased="NetWorthChartCanvas_PointerReleased"
+                                                PointerCaptureLost="NetWorthChartCanvas_PointerCaptureLost"
+                                                PointerCanceled="NetWorthChartCanvas_PointerCaptureLost"
+                                                PointerExited="NetWorthChartCanvas_PointerExited" ManipulationMode="None" />
                                         </ContentControl>
                                         <StackPanel x:Name="ChartEmpty" HorizontalAlignment="Center" VerticalAlignment="Center"
                                             Padding="12,8" Background="{StaticResource CardBackground}" IsHitTestVisible="False" Spacing="4">
@@ -150,6 +161,12 @@
                                             <TextBlock Text="Review a month or import a CSV in Net worth." Style="{StaticResource MutedText}" TextAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
+                                    <local:ActionRow x:Name="ChartComparison" Visibility="Collapsed">
+                                        <TextBlock x:Name="ChartComparisonText" TextWrapping="Wrap" VerticalAlignment="Center"
+                                            AutomationProperties.LiveSetting="Polite" />
+                                        <Button Content="Clear" Click="ClearChartComparison_Click" AutomationProperties.Name="Clear graph comparison" />
+                                    </local:ActionRow>
+                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12" Text="Drag across the chart to compare £ and % change." />
                                     <Border BorderBrush="{StaticResource CardStroke}" BorderThickness="0,1,0,0" Padding="0,4,0,0">
                                         <local:ActionRow>
                                             <CheckBox x:Name="AccessibleView" Content="Accessible savings only" Click="AccessibleView_Click" />
@@ -229,10 +246,10 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel Spacing="13">
                                 <TextBlock Style="{StaticResource CardTitle}" Text="Monthly history" AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Style="{StaticResource MutedText}" Text="Review balances and explain what changed, or import previous months from a spreadsheet CSV." />
+                                <TextBlock Style="{StaticResource MutedText}" Text="Review balances and explain what changed, or import previous months from an Excel workbook or CSV." />
                                 <local:ActionRow>
                                     <Button Click="MonthlyReview_Click" Content="Review this month" Style="{StaticResource AccentButtonStyle}" />
-                                    <Button Click="ImportHistory_Click" Content="Import CSV" />
+                                    <Button Click="ImportHistory_Click" Content="Import spreadsheet" />
                                     <Button Click="OpenHistoryGrid_Click" Content="History grid" />
                                     <Button Click="UndoFinance_Click" x:Name="UndoFinanceButton" Content="Undo" IsEnabled="False" />
                                 </local:ActionRow>
@@ -572,6 +589,30 @@
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="SettingsPage" Spacing="16" Visibility="Collapsed">
+                        <Border Style="{StaticResource Card}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="48" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <Image Source="ms-appx:///Assets/Parc.png" Width="48" Height="48" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="About Parc Spend" AutomationProperties.HeadingLevel="Level2" />
+                                    <TextBlock x:Name="AboutVersionText" Style="{StaticResource MutedText}" />
+                                    <TextBlock Text="Created by Samuel Teixeira Parchao" TextWrapping="Wrap" />
+                                    <TextBlock Style="{StaticResource MutedText}" Text="Personal net worth, spending and cash-flow planning." />
+                                    <HyperlinkButton NavigateUri="https://github.com/samparchao/Parc-Spend" Content="Project on GitHub" HorizontalAlignment="Left" Padding="0,4" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Trading 212" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="Trading212Status" Style="{StaticResource MutedText}" />
+                                <local:ActionRow>
+                                    <Button Click="ConnectTrading212_Click" Content="Connect Trading 212" />
+                                    <Button x:Name="Trading212Refresh" Click="RefreshTrading212_Click" Content="Refresh balance" IsEnabled="False" />
+                                    <Button x:Name="Trading212Disconnect" Click="DisconnectTrading212_Click" Content="Disconnect" IsEnabled="False" />
+                                </local:ActionRow>
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel Spacing="14">
                                 <TextBlock Style="{StaticResource CardTitle}" Text="Monzo connection" AutomationProperties.HeadingLevel="Level2" />

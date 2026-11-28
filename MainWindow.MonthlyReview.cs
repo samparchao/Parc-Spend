@@ -30,20 +30,24 @@ public sealed partial class MainWindow
     {
         await RunFinanceActionAsync(async () =>
         {
-            IReadOnlyList<ManualFinanceEntry> reviewEntries = _holdings;
+            HashSet<string?> liveIds = LinkedMonthlyBalances().Select(balance => balance.AccountId).ToHashSet();
+            IReadOnlyList<ManualFinanceEntry> reviewEntries = _holdings
+                .Where(entry => entry.LinkedAccountId is null || !liveIds.Contains(entry.LinkedAccountId)).ToArray();
             if (reviewEntries.Count == 0)
             {
                 MonthlySnapshot? seed = _monthlyHistory.LastOrDefault(snapshot => snapshot.Balances.Any(CanCarryForward));
                 if (seed is not null && await ConfirmAsync("Start with historical balances?",
                     $"Carry forward the accounts from {seed.Month:MMM yyyy} into this review?", "Carry forward"))
                 {
-                    reviewEntries = seed.Balances.Where(CanCarryForward).Select(balance => new ManualFinanceEntry
-                    {
-                        Name = balance.Name,
-                        Amount = Math.Abs(balance.Amount),
-                        Type = balance.IsDebt ? "liability" : "asset",
-                        Kind = balance.IsDebt ? "Debt" : balance.Kind,
-                    }).ToArray();
+                    reviewEntries = seed.Balances.Where(CanCarryForward)
+                        .Where(balance => !liveIds.Contains(balance.AccountId))
+                        .Select(balance => new ManualFinanceEntry
+                        {
+                            Name = balance.Name,
+                            Amount = Math.Abs(balance.Amount),
+                            Type = balance.IsDebt ? "liability" : "asset",
+                            Kind = balance.IsDebt ? "Debt" : balance.Kind,
+                        }).ToArray();
                 }
             }
 
@@ -118,12 +122,19 @@ public sealed partial class MainWindow
 
             bool TryReadReview(out List<ManualFinanceEntry> updated, out List<MonthlyBalance> balances)
             {
-                updated = [];
+                updated = _holdings.Where(entry => entry.LinkedAccountId is not null
+                    && liveIds.Contains(entry.LinkedAccountId)).ToList();
                 balances = [];
                 balances.AddRange(LinkedMonthlyBalances());
 
                 foreach (ReviewRow row in rows)
                 {
+                    if (row.Entry.LinkedAccountId is not null
+                        && LinkedMonthlyBalances().Any(balance => balance.AccountId == row.Entry.LinkedAccountId))
+                    {
+                        updated.Add(row.Entry);
+                        continue;
+                    }
                     if (!TryReadAmount(row.Amount.Text, allowNegative: false, out decimal amount))
                     {
                         message.Text = $"Enter a valid balance for {row.Entry.Name}.";
@@ -148,6 +159,7 @@ public sealed partial class MainWindow
                         Name = row.Entry.Name,
                         Type = row.Entry.Type,
                         Kind = row.Entry.Kind,
+                        LinkedAccountId = row.Entry.LinkedAccountId,
                         Amount = amount,
                         OwnershipPercent = row.Entry.OwnershipPercent,
                         UpdatedAt = DateTimeOffset.Now,

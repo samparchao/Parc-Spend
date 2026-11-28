@@ -50,6 +50,7 @@ tokens.json
 tokens.dat
 credentials.json
 credentials.dat
+trading212-credentials.dat
 manual-finance.json
 monthly-net-worth.json
 networth-history.json
@@ -64,6 +65,10 @@ restore-pending.dat
 *.xlsx
 *.pfx
 *.p12
+*.pem
+*.key
+*.before-import
+before-balance-repair-*/
 *.pdb
 
 # OS

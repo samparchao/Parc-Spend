@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             ? "This month’s totals are based on incomplete account coverage." : "";
         ConnectionLabel.Text = _hasMonzoBalance
             ? _authService.IsAuthenticated ? "Monzo connected" : "Saved Monzo data"
-            : "Manual tracking";
+            : "Monzo not connected";
         ConnectionDot.Fill = Brush(_authService.IsAuthenticated && _hasMonzoBalance ? "#6CE4BD" : "#899490");
 
         string? selected = (LedgerAccountFilter.SelectedItem as LedgerAccount)?.Id;

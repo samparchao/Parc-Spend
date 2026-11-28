@@ -141,7 +141,8 @@ public sealed partial class MainWindow
             : DateTimeOffset.Now - date.Value > TimeSpan.FromDays(35) ? $"Needs review · {date.Value:dd MMM yyyy}"
             : $"Updated {date.Value:dd MMM yyyy}";
         string share = entry.OwnershipPercent == 100 ? "" : $" · {entry.OwnershipPercent:0.##}% owned";
-        return $"{(IsDebt(entry) ? "Debt" : entry.Kind)}{share} · {updated}";
+        string provider = entry.LinkedAccountId?.StartsWith("trading212:", StringComparison.Ordinal) == true ? " · Trading 212" : "";
+        return $"{(IsDebt(entry) ? "Debt" : entry.Kind)}{provider}{share} · {updated}";
     }
 
     private static bool IsDebt(ManualFinanceEntry entry) =>
@@ -227,6 +228,7 @@ public sealed partial class MainWindow
                     Amount = parsed,
                     Kind = type.SelectedIndex == 1 ? "Debt" : kind.SelectedItem?.ToString() ?? "Other",
                     OwnershipPercent = ownership,
+                    LinkedAccountId = entry?.LinkedAccountId,
                     UpdatedAt = DateTimeOffset.Now,
                 });
                 await LoadManualFinanceAsync();
@@ -266,6 +268,7 @@ public sealed partial class MainWindow
         {
             var picker = new FileOpenPicker();
             picker.FileTypeFilter.Add(".csv");
+            picker.FileTypeFilter.Add(".xlsx");
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
             var file = await picker.PickSingleFileAsync();
             if (file is null)
@@ -276,7 +279,7 @@ public sealed partial class MainWindow
             BasicProperties properties = await file.GetBasicPropertiesAsync();
             if (properties.Size > 8 * 1024 * 1024)
             {
-                SetStatus("The CSV exceeds the 8 MB import limit.", InfoBarSeverity.Warning);
+                SetStatus("The spreadsheet exceeds the 8 MB import limit.", InfoBarSeverity.Warning);
                 return;
             }
 
@@ -284,7 +287,8 @@ public sealed partial class MainWindow
             try
             {
                 using Stream input = await file.OpenStreamForReadAsync();
-                imported = await Task.Run(() => MonthlyHistoryService.ReadSpreadsheet(input));
+                imported = await Task.Run(() => file.FileType.Equals(".xlsx", StringComparison.OrdinalIgnoreCase)
+                    ? ExcelHistoryReader.Read(input) : MonthlyHistoryService.ReadSpreadsheet(input));
             }
             catch (InvalidDataException exception)
             {
@@ -299,7 +303,12 @@ public sealed partial class MainWindow
 
             var currentMonths = _monthlyHistory.Select(snapshot => snapshot.Month).ToHashSet();
             int replacements = imported.Count(snapshot => currentMonths.Contains(snapshot.Month));
-            string details = $"Import {imported.Count} months from {file.Name}? Net worth is calculated from the balance rows when available.";
+            string details = $"Import {imported.Count} months ({imported.Min(month => month.Month):MMM yyyy} – {imported.Max(month => month.Month):MMM yyyy}) from {file.Name}? Net worth is calculated from the balance rows when available.";
+            if (file.FileType.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                details += " Matching overlapping months are included once. Trailing columns with incomplete balances are skipped.";
+            }
+
             if (replacements > 0)
             {
                 details += $" This replaces {replacements} existing monthly snapshots.";
@@ -315,7 +324,7 @@ public sealed partial class MainWindow
             SetHistoryUndo(original, "CSV import undone.");
             RefreshMonthlyHistory();
             SetStatus($"Imported {imported.Count} monthly snapshots.", InfoBarSeverity.Success);
-        }, "Could not import the CSV. Use a file with one column per month and one row per balance.");
+        }, "Could not import the spreadsheet. Use an Excel workbook or CSV with one column per month and one row per balance.");
     }
 
     private async void HistoryList_ItemClick(object sender, ItemClickEventArgs e)
@@ -380,8 +389,19 @@ public sealed partial class MainWindow
         UpdateChartRange(animate: true);
     }
 
-    private IReadOnlyList<MonthlyBalance> CurrentBalances() =>
-        LinkedMonthlyBalances().Concat(_holdings.Select(ToMonthlyBalance)).ToArray();
+    private IReadOnlyList<MonthlyBalance> CurrentBalances()
+    {
+        MonthlyBalance[] linked = LinkedMonthlyBalances().ToArray();
+        var mapped = _holdings.Where(entry => entry.LinkedAccountId is not null)
+            .Select(entry => entry.LinkedAccountId).ToHashSet(StringComparer.Ordinal);
+        return linked.Where(balance => !mapped.Contains(balance.AccountId))
+            .Concat(_holdings.Select(entry =>
+            {
+                MonthlyBalance? live = linked.FirstOrDefault(balance => entry.LinkedAccountId is not null
+                    && balance.AccountId == entry.LinkedAccountId);
+                return live is null ? ToMonthlyBalance(entry) : live with { Name = entry.Name };
+            })).ToArray();
+    }
 
     private void RefreshNetWorthOverview()
     {
